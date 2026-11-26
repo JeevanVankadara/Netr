@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+*.har
+.env
+.env.*
+part1/private/
