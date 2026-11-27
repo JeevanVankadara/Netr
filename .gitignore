@@ -7,3 +7,5 @@ __pycache__/
 part1/private/
 .local/
 public/
+part2/data/*.db
+part2/data/*.db-*
