@@ -4,6 +4,12 @@ Collects Zepto search results through direct API calls for three Bengaluru
 addresses and ten keywords. Run all commands below in **PowerShell from the
 repository root** (the folder containing `part1`).
 
+**Submitted data:** [`output/results.csv`](output/results.csv) (8,756 rows covering all 30
+address × keyword searches) and its run summary,
+[`output/results_summary.json`](output/results_summary.json). The run status is
+`complete`. New crawls still write to the git-ignored `public/zepto/` folder
+described below.
+
 ## 1. Set up Python
 
 Use Python 3.10 or newer. Run these commands once:
@@ -83,7 +89,6 @@ successful browser request. Then use the existing CSV path printed by the run:
 ```powershell
 .\.venv\Scripts\python.exe part1\crawl_searches.py --resume "public/zepto/<run timestamp>/results.csv"
 ```
-
 Replace `<run timestamp>` with the actual folder name. Completed searches are
 skipped; partial searches continue after the last valid saved page. Resume checks
 the CSV against its summary and creates local backups before appending. It keeps

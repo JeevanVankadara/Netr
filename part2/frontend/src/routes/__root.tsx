@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AssistantButton, AssistantPanel } from "@/components/dashboard/AssistantPanel";
 import { AppHeader } from "@/components/dashboard/AppHeader";
 
 import { DashboardProvider } from "@/components/dashboard/dashboard-context";
@@ -103,7 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E", type: "image/svg+xml" },
     ],
   }),
   shellComponent: RootShell,
@@ -140,6 +141,8 @@ function RootComponent() {
             <Outlet />
           </main>
           <DetailDrawer />
+          <AssistantButton />
+          <AssistantPanel />
           
           
         </div>

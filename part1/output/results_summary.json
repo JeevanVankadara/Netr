@@ -1,0 +1,419 @@
+{
+  "started_at": "2026-11-27T09:36:46.463547+00:00",
+  "status": "complete",
+  "expected_searches": 30,
+  "scope": "all pages of main search grid, including sponsored grid cards; excludes separate banners and cross-sell",
+  "price_divisor": "1",
+  "price_units": "raw API units; currency scale unverified",
+  "searches": [
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "protein bar",
+      "status": "complete",
+      "rows": 299,
+      "pages": 11,
+      "last_page": 10,
+      "last_reported_total": 356,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:38:56.636508+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "peanut butter",
+      "status": "complete",
+      "rows": 244,
+      "pages": 9,
+      "last_page": 8,
+      "last_reported_total": 275,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:40:26.627364+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "greek yogurt",
+      "status": "complete",
+      "rows": 140,
+      "pages": 6,
+      "last_page": 5,
+      "last_reported_total": 187,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 6
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:39:54.615014+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "cold coffee",
+      "status": "complete",
+      "rows": 331,
+      "pages": 12,
+      "last_page": 11,
+      "last_reported_total": 379,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:42:56.660643+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "energy drink",
+      "status": "complete",
+      "rows": 266,
+      "pages": 9,
+      "last_page": 8,
+      "last_reported_total": 306,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:44:26.686522+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "dark chocolate",
+      "status": "complete",
+      "rows": 381,
+      "pages": 13,
+      "last_page": 12,
+      "last_reported_total": 415,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:46:36.714925+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "muesli",
+      "status": "complete",
+      "rows": 231,
+      "pages": 9,
+      "last_page": 8,
+      "last_reported_total": 279,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:48:06.642237+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "ice cream",
+      "status": "complete",
+      "rows": 424,
+      "pages": 15,
+      "last_page": 14,
+      "last_reported_total": 485,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:50:36.803534+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "chips",
+      "status": "complete",
+      "rows": 401,
+      "pages": 14,
+      "last_page": 13,
+      "last_reported_total": 454,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:52:56.698569+00:00"
+    },
+    {
+      "locality": "Koramangala 5th Block, 560095",
+      "keyword": "paneer",
+      "status": "complete",
+      "rows": 78,
+      "pages": 3,
+      "last_page": 2,
+      "last_reported_total": 115,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:53:26.702878+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "protein bar",
+      "status": "complete",
+      "rows": 324,
+      "pages": 11,
+      "last_page": 10,
+      "last_reported_total": 371,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:55:46.708550+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "peanut butter",
+      "status": "complete",
+      "rows": 255,
+      "pages": 9,
+      "last_page": 8,
+      "last_reported_total": 276,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:57:16.671716+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "greek yogurt",
+      "status": "complete",
+      "rows": 183,
+      "pages": 7,
+      "last_page": 6,
+      "last_reported_total": 230,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T09:58:26.675781+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "cold coffee",
+      "status": "complete",
+      "rows": 354,
+      "pages": 12,
+      "last_page": 11,
+      "last_reported_total": 409,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:00:26.744946+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "energy drink",
+      "status": "complete",
+      "rows": 264,
+      "pages": 9,
+      "last_page": 8,
+      "last_reported_total": 311,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:01:56.719064+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "dark chocolate",
+      "status": "complete",
+      "rows": 393,
+      "pages": 14,
+      "last_page": 13,
+      "last_reported_total": 415,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:04:16.917089+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "muesli",
+      "status": "complete",
+      "rows": 270,
+      "pages": 10,
+      "last_page": 9,
+      "last_reported_total": 293,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:05:56.830357+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "ice cream",
+      "status": "complete",
+      "rows": 470,
+      "pages": 16,
+      "last_page": 15,
+      "last_reported_total": 499,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:08:36.745237+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "chips",
+      "status": "complete",
+      "rows": 439,
+      "pages": 15,
+      "last_page": 14,
+      "last_reported_total": 462,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:11:06.962569+00:00"
+    },
+    {
+      "locality": "Whitefield (ITPL Main Road), 560066",
+      "keyword": "paneer",
+      "status": "complete",
+      "rows": 106,
+      "pages": 4,
+      "last_page": 3,
+      "last_reported_total": 122,
+      "last_has_reached_end": true,
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:11:46.711815+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "protein bar",
+      "status": "complete",
+      "rows": 235,
+      "pages": 9,
+      "last_page": 8,
+      "last_reported_total": 370,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 9
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:40:54.620709+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "peanut butter",
+      "status": "complete",
+      "rows": 247,
+      "pages": 9,
+      "last_page": 8,
+      "last_reported_total": 278,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 9
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:24:23.782318+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "greek yogurt",
+      "status": "complete",
+      "rows": 177,
+      "pages": 6,
+      "last_page": 5,
+      "last_reported_total": 219,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 6
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:25:23.814668+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "cold coffee",
+      "status": "complete",
+      "rows": 361,
+      "pages": 13,
+      "last_page": 12,
+      "last_reported_total": 405,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 13
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:27:33.921626+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "energy drink",
+      "status": "complete",
+      "rows": 243,
+      "pages": 9,
+      "last_page": 8,
+      "last_reported_total": 304,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 9
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:29:03.908772+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "dark chocolate",
+      "status": "complete",
+      "rows": 393,
+      "pages": 14,
+      "last_page": 13,
+      "last_reported_total": 420,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 14
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:31:23.827175+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "muesli",
+      "status": "complete",
+      "rows": 271,
+      "pages": 10,
+      "last_page": 9,
+      "last_reported_total": 294,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 10
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:33:03.818207+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "ice cream",
+      "status": "complete",
+      "rows": 446,
+      "pages": 16,
+      "last_page": 15,
+      "last_reported_total": 485,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 16
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:35:44.049763+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "chips",
+      "status": "complete",
+      "rows": 433,
+      "pages": 15,
+      "last_page": 14,
+      "last_reported_total": 463,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 15
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:38:13.855819+00:00"
+    },
+    {
+      "locality": "Yelahanka New Town, 560064",
+      "keyword": "paneer",
+      "status": "complete",
+      "rows": 97,
+      "pages": 4,
+      "last_page": 3,
+      "last_reported_total": 119,
+      "last_has_reached_end": true,
+      "next_page_params": {
+        "filterMode": 1,
+        "pageNumber": 4
+      },
+      "end_evidence": "API hasReachedEnd=true",
+      "finished_at": "2026-11-27T10:38:54.062768+00:00"
+    }
+  ],
+  "completed_searches": 30,
+  "total_rows": 8756,
+  "finished_at": "2026-11-27T10:40:54.639605+00:00",
+  "resumed_at": "2026-11-27T10:39:14.456464+00:00",
+  "raw_run_id": "20261127T093646461042Z"
+}

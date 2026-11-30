@@ -1,8 +1,12 @@
 """Serve the local dashboard's audited collection over HTTP."""
 import json
+import os
+import sqlite3
+from urllib.error import HTTPError, URLError
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from part2.assistant import AssistantError, ask
 from part2.checks.coverage import database_snapshot, build_snapshot_coverage_report
 
 
@@ -44,6 +48,61 @@ def dashboard_data():
 
 
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/api/assistant":
+            self.send_error(404)
+            return
+        status = 200
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if self.headers.get_content_type() != "application/json" or not 0 < length <= 64000:
+                raise ValueError("Send a short JSON question.")
+            body = json.loads(self.rfile.read(length))
+            question = body["question"]
+            scope = body["scope"]
+            history = body.get("history") or []
+            allowed = {"run_id", "start_date", "end_date", "city", "store_id", "keyword"}
+            if not isinstance(question, str) or not 0 < len(question.strip()) <= 2000:
+                raise ValueError("Enter a question of up to 2000 characters.")
+            if not isinstance(scope, dict) or set(scope) - allowed or not all(
+                isinstance(v, (str, int)) or v is None for v in scope.values()
+            ):
+                raise ValueError("Invalid dashboard filters.")
+            if not isinstance(history, list) or not all(
+                isinstance(t, dict) and t.get("role") in ("user", "assistant") and isinstance(t.get("text"), str)
+                for t in history
+            ):
+                raise ValueError("Invalid conversation history.")
+            if not os.getenv("GEMINI_API_KEY"):
+                raise RuntimeError("Set GEMINI_API_KEY on the API server and restart it to enable Gemini.")
+            result = ask(question, scope, history)
+        except AssistantError as exc:
+            status, result = 422, {"text": str(exc)}
+        except RuntimeError as exc:
+            status, result = 503, {"text": str(exc) if not os.getenv("GEMINI_API_KEY") else "Assistant unavailable."}
+        except HTTPError as exc:
+            self.log_error("Gemini request failed (HTTP %s)", exc.code)
+            exc.close()
+            if exc.code == 429:
+                message = "Gemini reached its request or quota limit. Try again later."
+            elif exc.code in {400, 401, 403, 404}:
+                message = "Gemini rejected the configured request. Check the API key and model settings."
+            else:
+                message = "Gemini is temporarily unavailable. Please try again."
+            status, result = 503, {"text": message}
+        except (URLError, TimeoutError):
+            status, result = 503, {"text": "The server could not reach Gemini in time. Please try again."}
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError, sqlite3.Error) as exc:
+            self.log_error("Assistant request failed: %r", exc)
+            status, result = 400, {"text": "I could not answer that within the selected data. Try a specific store, keyword or metric."}
+        payload = json.dumps({"evidence": [], **result}).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_GET(self):
         if self.path != "/api/dashboard":
             self.send_error(404)

@@ -1,334 +1,333 @@
-# Part 2 QuickShelf pipeline
+# Part 2: QuickShelf pipeline for Peakfuel
 
-Database initialization, the resumable crawler and read-only coverage reporting
-and verified performance analytics are implemented. Dashboard and AI assistant
-are not implemented yet.
+This is an end-to-end pipeline for Peakfuel's brand manager. It covers the five
+pieces the brief asks for, each feeding the next:
 
-Run these commands in PowerShell from the repository root using Python 3.10+:
+**Crawler → Storage → Checks → The page → Ask-box**
+
+## What the brief asked for, and where it is
+
+| Brief requirement | Where it is in this repo |
+| --- | --- |
+| **Crawler.** Get all the data. If it is stopped halfway and started again, it carries on from where it stopped. | `crawler/` and `python -m part2.main crawl`. Resume is covered in [Crawler](#1-crawler) |
+| **Storage.** Put the crawl somewhere the rest of the system reads from. | SQLite at `part2/data/quickshelf.db`, with the schema in `models/`. See [Storage](#2-storage) |
+| **Checks.** Before anything is shown, decide whether the data can be trusted, and say what was and wasn't measured. | `checks/coverage.py` and `python -m part2.main report`. See [Checks](#3-checks) |
+| **The page.** The one page a brand manager opens every morning. | `dashboard_api.py` (API) and `frontend/` (React). See [The page](#4-the-page) |
+| **Ask-box.** An AI chat assistant on the page that answers plain-English questions from our data, with a way to show its answers are right. | `assistant.py`, plus the "Ask your data" panel. See [Ask-box](#5-ask-box-ai-assistant) |
+| Any stack, any AI model. **Read the model key from an environment variable.** | Gemini. The key is read only from `GEMINI_API_KEY`, and the model can be overridden with `GEMINI_MODEL` |
+| A repo that **runs with the commands in this README**. | [How to run](#how-to-run) |
+| README: **how to run it** | [How to run](#how-to-run) |
+| README: **the main choices made, and why** | [Main choices and why](#main-choices-and-why) |
+| README: **what was left out** | [What I left out](#what-i-left-out) |
+| README: **what to change to run this every night for 40 stores × 150 keywords × 4 times a day** | [Running at 40 × 150 × 4 a day](#running-every-night-at-40-stores--150-keywords--4-times-a-day) |
+| README: **where I disagreed with the AI's code** | [Where I disagreed with the AI's code](#where-i-disagreed-with-the-ais-code) |
+| **AI chat logs** | Sent with the submission (see [AI chat logs](#ai-chat-logs)) |
+
+## How to run
+
+You need Windows PowerShell, Python 3.10+ and Node.js 18+. Run every command from
+the repository root unless a step says otherwise.
+
+**1. Install.** The backend needs only SQLAlchemy; everything else uses the
+standard library.
 
 ```powershell
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r part2\requirements.txt
 .\.venv\Scripts\python.exe -m part2.main
 ```
 
-This creates `part2/data/quickshelf.db` and all seven tables defined in
-`part2/models`. Running it again preserves existing rows and creates any missing
-tables. The database location is anchored to the source directory, independent
-of the working directory. Generated database files are ignored by Git.
+The last command creates `part2/data/quickshelf.db` and its tables. It is safe
+to run again.
 
-SQLAlchemy models are the schema source; there is no separately maintained
-`schema.sql`. Initialization does not migrate existing table definitions. Schema
-changes to an existing database will need an explicit migration.
-
-Every connection enables SQLite foreign-key enforcement and waits up to 30 seconds
-for database locks. Use `session_scope(engine)` for writes that must commit or
-roll back together, such as observations and their checkpoint:
-
-```python
-from part2.database import initialize_database, session_scope
-
-engine = initialize_database()
-try:
-    with session_scope(engine) as session:
-        # Add the accepted page, observations and progress in this transaction.
-        pass
-finally:
-    engine.dispose()
-```
-
-Run the current tests:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s part2/tests -v
-```
-
-## Collect QuickShelf data
-
-Start the supplied server in one terminal:
+**2. Start the mock platform.** Use terminal 1 and leave it running.
 
 ```powershell
 .\.venv\Scripts\python.exe Quick_Shelf\quickshelf_mock.py
 ```
 
-Start collection in another terminal from the repository root:
+**3. Crawl.** Use terminal 2. You can stop it with Ctrl+C or kill it at any
+point. Running the same command again resumes the run.
 
 ```powershell
 .\.venv\Scripts\python.exe -m part2.main crawl
 ```
 
-The default scope is every discovered store and keyword for November 1–14, 2026.
-Stores, keywords, the run and all jobs are saved before page collection starts.
-Each job is a store × keyword × day. Progress is logged to the terminal.
-
-Press Ctrl+C to stop. Run the same command again to resume the latest unfinished
-run with the same API URL and date range. Jobs left running by a force kill are
-also recovered. Completed jobs are skipped; partially collected jobs start at
-their first missing accepted page. If the previous matching run completed, a new
-collection is created. Use an explicit run ID to revisit any existing collection:
-
-```powershell
-.\.venv\Scripts\python.exe -m part2.main crawl --resume 1
-```
-
-Use `--fresh` to create a new run even if an unfinished matching run exists. For
-a smaller collection, alternate server or isolated database:
-
-```powershell
-.\.venv\Scripts\python.exe -m part2.main crawl --start-date 2026-11-05 --end-date 2026-11-05 --database part2/data/sample.db
-```
-
-`--base-url` selects another server. Resume requires the original server URL and
-uses the original saved jobs; it does not rediscover or add stores or keywords.
-Use only one crawler process at a time for a database. There are no worker leases
-or coordination between concurrent crawlers yet.
-
-## Responsibilities and trust rules
-
-- `crawler/api_client.py`: standard-library HTTP calls, request spacing, timeouts
-  and bounded retries. Every search attempt is passed to the coordinator for
-  persistence, including failed attempts. Permanent client errors are not retried.
-- `crawler/crawler.py`: discovery, task execution, response validation and moving
-  between pages and tasks.
-- `crawler/checkpoint.py`: SQLite runs, job creation, attempts, observations and
-  recovery. An accepted page, its observations and progress commit together.
-
-Timeout is 12 seconds, request interval is 0.15 seconds and each page has up to
-four attempts per invocation. Retry delays grow exponentially with small random
-jitter; `Retry-After` is respected. Configure these defaults in `config.py`.
-
-Validation checks response identity, required fields, total, page length,
-consecutive positions, product types and pagination. Missing total is a rejected
-response, even with HTTP 200. A valid total of zero completes an empty search.
-Returned store mismatches are retained as rejected evidence and never silently
-assigned to the requested store. No hidden server configuration or internal
-ground-truth function is used by the crawler.
-
-Raw search response bodies, timings and errors are stored in `search_pages`.
-Only accepted responses produce observations. Rejected attempts have quality
-issues; a successful retry resolves issues for that page while retaining history.
-A terminal page completes the job only if all observed positions match its total.
-Exhausted retries leave the job incomplete, retain earlier pages and allow other
-jobs to continue. The run finishes `partial` with exit code 1 if any job remains
-incomplete; completed runs return 0. An interrupted CLI returns 130.
-
-Some mock failures are persistent. Resuming cannot guarantee complete coverage;
-future analytics must read completed jobs and expose the remaining coverage gaps.
-Validation here is the collection gate; the reporting command below independently
-checks saved evidence and calculates aggregate measurement coverage.
-
-## Verification
-
-The automated suite covers retries, rate limits, malformed responses, empty
-searches, store mismatches, pagination, interruption recovery, duplicate protection
-and transactional rollback when saving observations fails.
-
-An optional live smoke test launches the supplied mock on a temporary port,
-creates two search jobs in a temporary database, force-kills a crawler after its
-first saved page, then resumes it in another process. It checks preserved rows,
-completed jobs, duplicate positions, database integrity and foreign keys:
-
-```powershell
-.\.venv\Scripts\python.exe -m part2.tests.live_smoke
-```
-
-## Audit saved data and report coverage
-
-Read the latest run without starting the server or modifying crawl data:
+**4. Check the data, and print the numbers in the terminal (optional).**
 
 ```powershell
 .\.venv\Scripts\python.exe -m part2.main report
+.\.venv\Scripts\python.exe -m part2.main analytics
 ```
 
-Select a run and save the complete report, including individual gaps, issue
-history, trusted job IDs, consistency checks and grouped coverage:
+**5. Start the dashboard API with the model key.** Use terminal 3.
 
 ```powershell
-.\.venv\Scripts\python.exe -m part2.main report --run-id 1 --output .local/part2/final-coverage-report.json
+$env:GEMINI_API_KEY = "<your key>"
+.\.venv\Scripts\python.exe -m part2.dashboard_api
 ```
 
-Filter dates, city, store or keyword. Dates must be within the selected run:
+This serves `http://127.0.0.1:8766`. Without a key the dashboard still works,
+and the ask-box replies that the key is missing.
+
+**6. Start the page.** Use terminal 4.
 
 ```powershell
-.\.venv\Scripts\python.exe -m part2.main report --run-id 1 --end-date 2026-11-10
+cd part2\frontend
+npm install
+npm run dev
+```
+
+Open the URL Vite prints. The dev server forwards `/api` to the dashboard API.
+The ask-box opens from the "Ask your data" button.
+
+## 1. Crawler
+
+- **Scope.** The crawler covers every store and keyword returned by
+  `/v1/stores` and `/v1/keywords`, for November 1–14, 2026. Each
+  *job* is one store × keyword × day. The run, stores, keywords and every job are
+  saved before any page is fetched.
+- **Stop and restart.** Run `crawl` again to resume the latest unfinished run
+  that has the same API URL and dates. Completed jobs are skipped. A partly
+  collected job restarts at its first missing page. Jobs left "running" by a
+  force-kill are recovered. Each accepted page, its product rows and the
+  progress checkpoint are committed in one transaction, so a kill can never
+  leave half a page saved.
+
+  ```powershell
+  .\.venv\Scripts\python.exe -m part2.main crawl --resume 1   # revisit a specific run
+  .\.venv\Scripts\python.exe -m part2.main crawl --fresh      # force a new run
+  .\.venv\Scripts\python.exe -m part2.main crawl --start-date 2026-11-05 --end-date 2026-11-05 --database part2/data/sample.db
+  ```
+
+- **Misbehaviour handling.** Requests time out after 12 s and are spaced
+  0.15 s apart. Each page gets up to 4 attempts, with exponential backoff, a
+  little jitter and respect for `Retry-After`. Permanent client errors are not
+  retried. These defaults live in `config.py`.
+- **Validation.** Each response is checked before it is accepted: response
+  identity, required fields, `total`, page length, consecutive positions,
+  product types and pagination. A missing `total` is a rejection even with
+  HTTP 200. A valid total of zero is a measured empty search. A response for a
+  different store than the one requested is kept as rejected evidence and is
+  never filed under the requested store.
+- **Failures don't stop the run.** If a job runs out of retries, it stays
+  incomplete with its earlier pages kept, and the other jobs continue. The run
+  then finishes `partial` with exit code 1. A completed run exits 0, and an
+  interrupted one exits 130. The crawler never uses the mock's hidden settings
+  or its ground truth.
+
+## 2. Storage
+
+SQLite, with the schema defined once in SQLAlchemy models (`models/`). It has
+seven tables: `stores`, `keywords`, `crawl_runs`, `search_jobs`, `search_pages`
+(every attempt with its raw response body, timing and error), `search_results`
+(observations) and `quality_issues`. Foreign keys are enforced and lock waits are 30 s. Only
+accepted pages produce observations. Rejected attempts stay in history as
+evidence.
+
+## 3. Checks
+
+`python -m part2.main report` audits the saved data, read-only, before anything
+is shown:
+
+- It re-validates every accepted raw response and matches its product rows to
+  the saved observations. It checks totals, positions, terminal pages, request
+  counters, duplicate jobs, pages and positions, the expected store × keyword ×
+  day matrix, SQLite integrity and foreign keys.
+- **Coverage** = trusted completed searches ÷ expected searches. Pending,
+  failed and incomplete searches count as *not measured* and are listed
+  individually, so they are never shown as zero. Completed jobs with
+  inconsistent evidence or unresolved blocking issues are excluded and listed.
+- Exit code 0 means the checks passed, even if coverage is below 100%. Exit
+  code 2 means an integrity check failed. Read both the check result and the
+  coverage figure.
+
+```powershell
+.\.venv\Scripts\python.exe -m part2.main report --run-id 1 --output .local/part2/coverage.json
 .\.venv\Scripts\python.exe -m part2.main report --city Bengaluru --store-id S01 --keyword "protein bar"
 ```
 
-Use `--format json` for machine-readable stdout. `--output` always saves JSON.
-With no date filters, the report covers the run's entire planned date range,
-including pending future jobs. Select an earlier end date to report only elapsed
-collection dates. The report reads one run at a time and does not combine repeated
-collections.
+The analytics, the page and the ask-box all read only the jobs this audit
+trusts, and they show coverage next to every number.
 
-`checks/coverage.py` copies SQLite into an in-memory snapshot through the read-only
-connection, then closes database connections. The audit does not change job state,
-resolve issues, fetch API data or create a database if one is missing. The snapshot
-is internally consistent while a crawler is writing. It uses memory proportional
-to the database size; a larger deployment should use database-side aggregates or
-a dedicated reporting snapshot.
+## Analytics (shared by the page, the CLI and the ask-box)
 
-Coverage is trusted completed searches / expected searches. A valid empty search
-counts as completed. Pending, running, incomplete and failed jobs are missing
-measurements. Completed jobs with inconsistent saved evidence or unresolved
-blocking issues are excluded from trusted coverage and listed explicitly.
-Resolved rejected attempts remain in history without reducing current coverage.
+`build_analytics_report()` in `analytics/report.py` is the single source of every
+number shown.
 
-The report revalidates raw accepted responses and matches their product rows and
-metadata to saved observations. It checks whole-search totals and positions,
-terminal pages, request counters, duplicate jobs/pages/positions, the expected task
-matrix, SQLite integrity and foreign keys. Partial observations are retained but
-separated from trusted observations. Future analytics should use the report's
-`trusted_job_ids` and expose coverage; report generation itself does not calculate
-brand performance.
-
-Task-matrix checking uses stores and keywords found anywhere in the selected
-run's jobs. It can detect missing combinations, but cannot prove that an entire
-store or keyword was not omitted from every job at creation. This limitation is
-included in the report rather than hidden.
-
-Report exit code 0 means the saved-data checks passed, even if coverage is below
-100%. Code 2 means an integrity or consistency check failed; code 1 means an input
-or database-read error. Read both the check outcome and coverage percentage: a
-consistent partial collection is not complete coverage.
-
-## Performance analytics
-
-Calculate Peakfuel's visibility, competitors and observed stock without running
-the mock server or changing the collection:
+- **Visibility (first screen = positions 1–8).**
+  `share = 100 × Σ(monthly_searches × Peakfuel slots) / Σ(monthly_searches × all slots)`.
+  It is weighted by search volume, so big searches count more. It is computed
+  separately for **overall**, **organic** (owned) and **sponsored** (rented)
+  slots. Organic and sponsored have different denominators and are never added.
+- **Week-on-week change.** The comparison uses the preceding period of the same
+  length, with each store/keyword/day paired by offset. Only searches trusted on
+  both sides count. Changes are reported in percentage points, along with the
+  number of matched pairs.
+- **Competitors.** Every brand's share by channel, with its change. Breakdowns
+  by keyword and by store show the leading organic competitor and a priority
+  index, the weighted organic slot loss.
+- **Stock.** Observed in-stock and out-of-stock states per product × store ×
+  day, taken from all pages of trusted searches. Conflicting observations are
+  shown separately. Products that don't appear in a search are never assumed
+  out of stock.
+- **Missing vs zero.** If there is no denominator, the value is `null` and the
+  page shows "not measured", not 0.
 
 ```powershell
-.\.venv\Scripts\python.exe -m part2.main analytics
-.\.venv\Scripts\python.exe -m part2.main analytics --run-id 1 --output .local/part2/analytics-report.json
+.\.venv\Scripts\python.exe -m part2.main analytics --run-id 1 --start-date 2026-11-08 --end-date 2026-11-14 --city Bengaluru --keyword "protein bar"
 ```
 
-The default period is the latest seven reporting days ending at the latest trusted
-date within the filtered run, clipped to the run's start. If no trusted date is
-available, use the requested run end and show unavailable measurements. Specify
-both dates for reproducible reporting, including all 14 days when required:
+## 4. The page
 
-```powershell
-.\.venv\Scripts\python.exe -m part2.main analytics --run-id 1 --start-date 2026-11-01 --end-date 2026-11-14
-.\.venv\Scripts\python.exe -m part2.main analytics --run-id 1 --start-date 2026-11-08 --end-date 2026-11-14 --city Bengaluru --keyword "protein bar" --format json
-```
+It is one page built around the brand manager's morning questions:
 
-Use `--store-id` for one store and `--brand` to select a different focus brand.
-Filters apply consistently across cards, daily trends, competitor results,
-keyword/store breakdowns, stock observations and comparisons. Only one run is
-read. Output percentages retain full precision; the text summary rounds them for
-display. Missing denominators are JSON `null`, not zero. Coverage and integrity
-have the same distinct meanings and exit codes as the coverage command.
+- How visible were we, and is it going up or down?
+- Where did we lose ground?
+- Is it a competitor, our ads or stock?
+- Is anything out of stock?
 
-### Dashboard and assistant interface
+The page has these panels:
 
-Import the shared function instead of duplicating formulas in a frontend or chat
-implementation:
+- **Visibility trend:** daily first-screen share by channel, with coverage.
+- **Competitor comparison:** who gained or lost share.
+- **Where we lost ground:** keywords and stores, sorted by lost weighted
+  exposure on matched searches.
+- **Stock issues:** observed out-of-stock products.
+- **Priority investigations:** up to three, chosen by rule.
 
-```python
-from part2.analytics import build_analytics_report
+Filters for dates, city, store and keyword apply to everything on the page. A
+Data quality view lists unmeasured and rejected searches, with their raw
+responses.
 
-report = build_analytics_report(
-    run_id=1,
-    start_date="2026-11-08",
-    end_date="2026-11-14",
-    city="Bengaluru",
-    keyword="protein bar",
-)
-```
+`dashboard_api.py` serves the collection from `/api/dashboard`, with each job
+marked trusted or blocked by the audit. The page applies the same formulas
+(volume-weighted first-screen share by channel, matched-pair comparisons and
+deduplicated stock) in `frontend/src/lib/analytics.ts`.
 
-The returned JSON-compatible dictionary contains:
+## 5. Ask-box (AI assistant)
 
-| Key | Content |
-| --- | --- |
-| `run`, `scope`, `generated_at` | Collection identity, filters, reporting dates and snapshot time |
-| `coverage` | Expected/trusted searches, valid empty searches and measurement coverage |
-| `visibility` | Overall, organic and sponsored shares with supporting weighted counts |
-| `comparison` | Previous period, matched search counts, paired values and percentage-point changes |
-| `trend` | One entry for every reporting date; missing values stay null |
-| `competitors` | Brand shares and paired changes for each channel |
-| `by_keyword`, `by_store` | Coverage, visibility, comparisons, organic leaders and priority index |
-| `stock` | Observed availability, consistent count and conflict count |
-| `stock_observations` | Product/store/day stock states, related keywords and supporting job IDs |
-| `stock_issues` | Observed out-of-stock dates and conflicts, latest state and related searches |
-| `investigations` | Up to three deterministic investigation candidates |
-| `trusted_job_ids` | Supporting jobs for the current period |
-| `quality` | Full filtered-run audit checks and gaps in the current period |
-| `definitions`, `limitations` | Meanings and limits of the reported numbers |
+The brand manager types a question such as *"how did we do on protein bar this
+week?"*. `assistant.py` answers it as follows:
 
-The function copies SQLite once, audits accepted raw responses and observations,
-then calculates all results from that same in-memory snapshot. Jobs with blocking
-issues or inconsistent observations are excluded even if their stored status says
-completed. A database integrity or foreign-key failure prevents analytics output.
-Per-job anomalies remain visible in `quality.checks`; callers must surface the
-quality state, not silently hide exclusions. The existing task-matrix inference
-limitation still applies. Snapshot memory use is suitable for this exercise and
-would need revisiting for larger nightly collections.
+1. Gemini gets six **tools**: `get_performance`, `get_breakdown` (per keyword or
+   store), `get_competitors`, `get_daily_trend`, `get_stock` and
+   `get_data_gaps`. Each accepts optional dates, city, store and keyword, and
+   calls `build_analytics_report`, the same audited function behind the page.
+   Filters the model leaves out default to the page's current selection.
+2. The model **never calculates a metric, writes SQL or sees raw rows**. It only
+   picks the tool and filters, then writes the sentence. Unknown stores or
+   keywords, and dates outside the crawl, come back to the model as errors
+   listing what exists, so it can say what is available.
+3. If the collection fails its integrity checks, the assistant refuses to
+   answer.
+4. The last six chat turns are sent along, so follow-ups like "and in
+   Whitefield?" work.
 
-### Visibility formulas
+**How we know its answers are right**
 
-Use positions 1–8, retaining out-of-stock appearances because visibility and
-availability are separate measurements. For each channel:
+- **The numbers come from the audited analytics code.** The ask-box quotes
+  `build_analytics_report`, the same function behind the `analytics` CLI, so any
+  answer can be reproduced with that command and the same filters.
+- **Every answer is checked.** Every number and date in the reply must appear
+  in a tool result, the question or the run context. Display rounding is
+  allowed; a number the model made up or calculated itself is not. On a failed
+  check, the model gets one chance to rewrite. If it fails again, the answer is
+  shown with a warning listing the unchecked numbers.
+- **Evidence is shown with every answer.** "Show calculation evidence" lists
+  each tool call, the filters and dates it used, and its full result. A reader
+  can check any number against the page or the `analytics` CLI.
+- **It stays inside what was measured.** Coverage is stated in answers, and
+  "not measured" is never written as 0. The assistant says plainly that sales,
+  impressions, ad spend and units aren't in the data. It describes observed
+  changes and points to evidence worth checking, but doesn't claim causes.
 
-```text
-share = 100 × Σ(monthly_searches × focus-brand appearances)
-              / Σ(monthly_searches × all-brand appearances)
-```
+**Limits.** The check proves a number exists in the evidence, not that it is
+the right number for the question. For example, quoting sponsored share when
+organic was asked would pass. The visible evidence is what lets a reader catch
+that. Each tool call rebuilds the audited snapshot, which takes about 0.5–1 s.
 
-Overall counts every first-screen slot; organic counts only organic slots and
-sponsored counts only sponsored slots. Organic and sponsored percentages have
-different denominators and must not be added. Keyword demand comes from the saved
-job snapshot; stores and dates have equal weight otherwise. Zero search volume
-contributes zero weight. A measured empty search adds to coverage but contributes
-no slots. A brand with zero appearances and a nonzero denominator has a true 0%
-share. With no denominator, its share is unavailable.
+## Main choices and why
 
-This measures weighted slot share, not actual impressions, sales or ad spending.
-The code does not import the mock server or inspect its hidden scenario settings.
+- **Validate at the gate and audit again before display.** A number the manager
+  can't trust is worse than no number. Rejected responses are kept as evidence
+  rather than dropped, so every gap can be explained.
+- **The checkpoint and the data commit in one transaction.** This is what makes
+  kill-and-restart safe. Every accepted page has its rows saved, and no page is
+  saved twice.
+- **Jobs are planned up front as store × keyword × day.** Coverage is then just
+  a question of which planned jobs were measured, and resume needs no
+  rediscovery.
+- **SQLite.** It needs no setup for a reviewer and supports transactions and
+  foreign keys. The schema is in SQLAlchemy, so moving to Postgres is a
+  configuration change.
+- **Volume-weighted share, with organic and sponsored kept apart.** This follows
+  the background notes. Big searches matter more, and a combined number hides
+  rented visibility.
+- **Matched-pair comparisons.** A week-on-week change only compares searches
+  measured in both weeks, so a coverage gap can't look like a loss.
+- **One analytics function for the CLI and the ask-box.** The page applies the
+  same definitions in TypeScript so filters respond instantly in the browser.
+- **The ask-box uses tool-calling, not text-to-SQL.** The model chooses; the
+  code computes. Answers are number-checked and show their evidence.
+- **Few dependencies.** SQLAlchemy is the only Python package. HTTP calls,
+  including Gemini, use the standard library.
 
-### Comparable periods
+## What I left out
 
-The preceding period has the same length as the selected period. If it extends
-outside the run, the comparison is unavailable. Dates are paired by offset:
-for November 8–14 versus November 1–7, November 8 pairs with November 1, etc.
-A pair is retained only if the same store/keyword search is trusted on both dates.
+- Sales, impressions, revenue, ad spend and units available. QuickShelf doesn't
+  expose them, so no number pretends to measure them.
+- Causal attribution. The page and the ask-box show co-occurring evidence
+  (competitor gains, sponsored share, out-of-stock days) but don't claim why
+  something moved.
+- Concurrent crawler workers. A database uses one crawler process at a time,
+  with no worker leases.
+- Scheduling, alerting, authentication and deployment of the dashboard.
+- Combining several collections into one view. Each report reads one run.
+- Schema migrations. Initialization creates missing tables but doesn't alter
+  existing ones.
 
-Both comparison values use exactly those retained pairs. Their values can differ
-from the headline current-period values, which use all current trusted searches.
-Expose `current`, `previous`, `matched_pairs`, `expected_pairs` and
-`paired_coverage_percent`. Share changes are percentage points, not percentage
-changes. No matched pairs means unavailable comparison. Daily trends use each
-day's trusted observations and display coverage; do not claim they have identical
-coverage without inspecting those counts.
+## Running every night at 40 stores × 150 keywords × 4 times a day
 
-Keyword and store breakdowns use the same paired approach. Their priority index
-is the positive decline in weighted organic brand-slot count on matched searches.
-This is an index, not lost impressions. Leading organic competitor ties are
-returned explicitly. A keyword's `monthly_searches` is populated when its saved
-volume is consistent; `search_volume_snapshots` exposes all saved values.
+That is 24,000 searches per crawl and 96,000 a day, each one at least one page.
+At the current 0.15 s spacing, a single process spends over an hour per crawl
+just waiting between requests, before latency and retries. The setup also
+re-audits everything in memory. What I'd change:
 
-### Observed stock
+- **Postgres instead of SQLite.** Partition by run and date, keep raw response
+  bodies compressed in object storage with only a pointer in the database, and
+  add indexes on (run, store, keyword, date).
+- **A job queue with leases** (for example `SELECT … FOR UPDATE SKIP LOCKED`, or
+  SQS/Redis). Many workers would run in parallel and an expired lease would be
+  retried. The rate limit would become a shared per-platform token bucket. Each
+  of the 4 daily crawls would be its own run on a scheduler (cron/Airflow), with
+  a deadline so a slow crawl can't overlap the next one.
+- **Incremental checks and analytics.** Each job would be audited when it
+  completes, and per job/day aggregates (weighted slots by brand and channel,
+  stock states) written to summary tables. The page and the ask-box would read
+  those aggregates instead of rebuilding a snapshot on every request.
+- **Monitoring.** Alert when coverage, the rejection rate or a store's response
+  pattern drops below normal, and when a run misses its deadline.
+- **Ask-box.** Cache tool results per scope and use the summary tables. Run a
+  fixed set of questions against each new collection and flag answers that fail
+  the number check.
 
-Use all accepted positions from trusted searches, including later pages. Deduplicate
-by focus-brand product ID, requested store and reporting day across keywords.
-Agreeing observations give an in-stock or out-of-stock state; disagreements give
-a conflicting state. Availability is:
+## Where I disagreed with the AI's code
 
-```text
-100 × in-stock product/store/day observations / consistent observations
-```
+- **Ask-box design.** The AI's first version had Gemini write SQL against a
+  flattened copy of the report, orchestrated with langgraph. It was well
+  sandboxed but had several problems:
+  - The model had to guess what flattened column names meant.
+  - It could only see the dashboard's current filters.
+  - An empty section (for example, no stock issues) produced a missing table
+    and a generic error instead of "none observed".
+  - Nothing checked the numbers it wrote.
 
-Conflicts are exposed separately and excluded from the denominator. This metric
-is not search-volume weighted. Stock comparisons first use matched search jobs,
-then match consistently observed product/store/day keys across the two periods.
-The comparison exposes the number of product/store/day pairs. Products absent
-from search are never assumed unavailable. Out-of-stock day counts describe only
-observed dates, and the latest known state is included to avoid implying an old
-issue remains current. Units available and full catalogue inventory are not known.
+  I replaced it with typed tools over the shared analytics function, the
+  answer number check and visible evidence, and removed the langgraph
+  dependency.
 
-Investigation candidates prioritise keyword organic weighted-slot losses, followed
-by a stock issue observed on at least two distinct measured days if room remains
-in the three-item list. These are reproducible prompts for investigation, not
-claims about causes or recommendations to change ad spend.
+## AI chat logs
 
-Tests cover hand-calculated weighted shares, separate ad denominators, competitor
-totals, matched-period changes, exclusion of untrusted jobs, zero versus missing
-data, first-screen boundaries, later-page stock observations, stock deduplication
-and conflicts, filter consistency, collection isolation and read-only operation.
+The AI chat logs used to build this are sent along with the submission, as the
+brief asks.
